@@ -10,8 +10,8 @@ from typing import Any
 
 @dataclass
 class Pattern:
-    id: str
-    title: str
+    id: str = ""
+    title: str = ""
     trigger_type: str  # "ci_failure", "build_error", "test_failure", "lint_error"
     log_pattern: str  # substring or regex that identifies this failure in logs
     cause: str
