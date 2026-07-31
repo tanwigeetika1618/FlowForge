@@ -1,22 +1,15 @@
-# Python
 __pycache__/
 *.py[cod]
-*.egg-info/
-venv/
+*$py.class
+*.so
 .env
-db.sqlite3
-generated_workflows/
-
-# Node
-node_modules/
-frontend/build/
-.env.local
-
-# IDE
-.vscode/
-.idea/
-*.swp
-
-# OS
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+*.log
 .DS_Store
-Thumbs.db
+flowforge_metrics.yaml

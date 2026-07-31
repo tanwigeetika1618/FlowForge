@@ -1,0 +1,65 @@
+name: FlowForge CI Watch
+
+on:
+  workflow_run:
+    workflows: ["*"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+  checks: read
+  actions: read
+
+jobs:
+  analyze-failure:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FlowForge
+        run: pip install -e .
+
+      - name: Fetch CI logs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_ID="${{ github.event.workflow_run.id }}"
+          gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .steps[] | select(.conclusion == "failure") | .name' \
+            > failed_steps.txt || true
+
+          gh run view "${RUN_ID}" --log-failed 2>/dev/null > ci_failure.log || \
+            echo "Could not fetch logs for run ${RUN_ID}" > ci_failure.log
+
+      - name: Diagnose with FlowForge
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FLOWFORGE_PATTERNS_DIR: ./patterns
+          FLOWFORGE_METRICS_FILE: ./flowforge_metrics.yaml
+        run: |
+          flowforge diagnose \
+            --file ci_failure.log \
+            --repo "${{ github.repository }}" \
+            --ci github-actions \
+            --save
+
+      - name: Commit new patterns
+        run: |
+          git config user.name "FlowForge Bot"
+          git config user.email "flowforge[bot]@users.noreply.github.com"
+          git add patterns/ flowforge_metrics.yaml
+          git diff --cached --quiet || \
+            git commit -m "flowforge: learn from CI failure in run #${{ github.event.workflow_run.id }}" && \
+            git push

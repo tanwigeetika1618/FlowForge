@@ -2,181 +2,195 @@
 
 # FlowForge
 
-### Plain English → Automated Workflows
+### Team Engineering Pattern Memory
 
-Describe what you want to automate in natural language.
-FlowForge breaks it into steps, generates executable code, and runs it — with safety guardrails.
+Your CI failures are repeating. Stop paying AI to re-diagnose them.
 
 [![Python](https://img.shields.io/badge/Python-3.12-3670A0?logo=python&logoColor=ffdd54)](https://python.org)
-[![Django](https://img.shields.io/badge/Django-6.0-092E20?logo=django)](https://djangoproject.com)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
 [![Claude](https://img.shields.io/badge/Claude-AI-cc785c?logo=anthropic)](https://anthropic.com)
-[![Docker](https://img.shields.io/badge/Docker-Ready-0db7ed?logo=docker)](https://docker.com)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 </div>
 
 ---
 
-## What is FlowForge?
+## The Problem
 
-FlowForge is a natural language workflow automation engine. Instead of manually writing scripts, playbooks, and cron jobs, you **describe what you want in plain English** and FlowForge handles the rest:
+Engineering teams re-solve the same problems because AI assistants have no memory across sessions or people.
 
-1. **Describe** — Write what you want automated in plain English
-2. **Review** — AI breaks it into structured steps (Python, Ansible, or Shell)
-3. **Generate** — Executable code is auto-generated for each step
-4. **Approve** — Review the code; destructive actions require explicit approval
-5. **Execute** — Run the workflow and monitor results in real-time
+When CI breaks, someone pastes the logs into Claude, spends tokens diagnosing it, fixes it, and moves on. A week later, a teammate hits the exact same failure — same investigation, same tokens, same time wasted. The fix from last week died in someone's terminal history.
 
-### Example
+**FlowForge makes sure it lives forever.**
 
-> *"Every Friday at 6pm, backup the production database to S3, run a security scan on the server, and send a summary report to Slack."*
+## How It Works
 
-FlowForge converts this into:
-| Step | Type | Action |
-|------|------|--------|
-| 1 | Python | Connect to DB, run pg_dump, upload to S3 |
-| 2 | Ansible | Run security scan playbook on target servers |
-| 3 | Python | Collect results, format report, POST to Slack webhook |
+```
+CI fails → FlowForge checks memory → Known pattern? → Instant fix (zero tokens)
+                                    → New failure?   → AI diagnoses → saves pattern for next time
+```
 
----
-
-## Features
-
-- **Natural Language Input** — No YAML, no JSON configs, just describe what you want
-- **AI-Powered Parsing** — Claude breaks descriptions into atomic, executable steps
-- **Multi-Runtime** — Generates Python scripts, Ansible playbooks, or Shell commands
-- **Safety First** — Destructive actions are flagged and require manual approval
-- **Beautiful Dashboard** — React-based UI to create, review, approve, and monitor workflows
-- **Execution Tracking** — Full history of every run with per-step output and error logs
-- **Scheduling** — Cron-based scheduling for recurring workflows
-- **Docker Ready** — One command to deploy the entire stack
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Backend | Python, Django, Django REST Framework |
-| Frontend | React, TypeScript, Tailwind CSS |
-| AI Engine | Anthropic Claude API |
-| Automation | Ansible, Python subprocess |
-| Infrastructure | Docker, docker-compose |
-
----
+1. **Diagnose** — When CI fails, FlowForge checks its pattern memory first. If it's a known failure, you get the fix instantly — zero AI tokens spent.
+2. **Learn** — If it's genuinely new, FlowForge uses AI to diagnose it, then saves the pattern so nobody ever pays that cost again.
+3. **Measure** — Track pattern match rates, tokens saved, and resolution times. Prove the value with real numbers.
 
 ## Quick Start
 
-### Prerequisites
-
-- Python 3.10+
-- Node.js 18+
-- [Anthropic API key](https://console.anthropic.com/)
-
-### 1. Clone & Setup
+### Install
 
 ```bash
 git clone https://github.com/tanwigeetika1618/FlowForge.git
 cd FlowForge
+pip install -e .
+```
 
-# Create .env from template
+### Set up
+
+```bash
 cp .env.example .env
-# Edit .env and add your ANTHROPIC_API_KEY
+# Add your ANTHROPIC_API_KEY (only needed for diagnosing NEW failures)
 ```
 
-### 2. Backend
+### Use
 
 ```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver
+# Search known patterns
+flowforge recall "openapi drift"
+
+# Diagnose a CI failure (checks memory first, then AI)
+flowforge diagnose --file ci-failure.log --repo ansible-lint
+
+# Pipe logs directly
+cat ci-output.log | flowforge diagnose --repo vscode-ansible
+
+# Save a pattern you just solved manually
+flowforge remember \
+  --title "Snapshot mismatch after UI change" \
+  --log-pattern "Snapshot .* mismatched" \
+  --cause "UI component changed but Jest snapshots not updated" \
+  --fix "Run 'yarn test -u' to update snapshots, then review the diff" \
+  --tag snapshot --tag jest --tag test
+
+# View stats
+flowforge stats
+
+# List all patterns
+flowforge list
 ```
 
-Backend runs at `http://localhost:8000`
+## Example: Real-World Pattern
 
-### 3. Frontend
+This pattern was learned from an actual CI failure:
 
-```bash
-cd frontend
-npm install
-npm start
+```yaml
+# patterns/openapi-drift.yaml
+id: openapi-drift
+title: OpenAPI spec drift — route missing from spec
+trigger_type: ci_failure
+log_pattern: Routes in code but MISSING from
+cause: A new route was added to the backend router but the corresponding
+  endpoint definition was not added to api/openapi.yaml.
+fix_description: Add the missing endpoint definition to api/openapi.yaml
+  and register any new tags in the global tags section.
+match_count: 1
+estimated_tokens_per_diagnosis: 1500
 ```
 
-Frontend runs at `http://localhost:3000`
+First occurrence: AI diagnosed it (1,500 tokens). Every subsequent occurrence: instant match (0 tokens).
 
-### Docker (Alternative)
+## GitHub Action
 
-```bash
-docker-compose up --build
+Add FlowForge to any repo to automatically learn from CI failures:
+
+```yaml
+# .github/workflows/flowforge-ci-watch.yml
+name: FlowForge CI Watch
+on:
+  workflow_run:
+    workflows: ["*"]
+    types: [completed]
+
+jobs:
+  analyze-failure:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install flowforge
+      - run: |
+          gh run view ${{ github.event.workflow_run.id }} --log-failed > ci_failure.log
+          flowforge diagnose --file ci_failure.log --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
----
+## Token Economics
 
-## API Endpoints
+| Scenario | Without FlowForge | With FlowForge |
+|----------|-------------------|----------------|
+| Known failure (80% after month 3) | ~1,500 tokens | **0 tokens** |
+| New failure | ~1,500 tokens | ~1,500 tokens (saved for next time) |
+| 100 failures/month at 80% match rate | 150,000 tokens | **31,500 tokens** |
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/stats/` | Dashboard statistics |
-| `GET` | `/api/workflows/` | List all workflows |
-| `POST` | `/api/workflows/` | Create workflow from natural language |
-| `GET` | `/api/workflows/:id/` | Get workflow details with steps |
-| `POST` | `/api/workflows/:id/generate_code/` | Generate executable code for steps |
-| `POST` | `/api/workflows/:id/approve/` | Approve workflow for execution |
-| `POST` | `/api/workflows/:id/execute/` | Execute the workflow |
-| `GET` | `/api/executions/` | List all execution records |
+**At $3/M tokens (Claude Sonnet): ~$0.36/month saved per 100 failures.**
+The real savings is **engineer time** — 30+ minutes per known failure reduced to seconds.
 
----
+## Pattern Format
 
-## Project Structure
+Patterns are simple YAML files stored in the `patterns/` directory:
 
-```
-FlowForge/
-├── backend/
-│   ├── flowforge/          # Django project settings
-│   ├── workflows/
-│   │   ├── models.py       # Workflow, Step, Execution models
-│   │   ├── views.py        # REST API views
-│   │   ├── serializers.py  # DRF serializers
-│   │   ├── ai_engine.py    # Claude AI integration
-│   │   ├── executor.py     # Workflow execution engine
-│   │   └── admin.py        # Django admin config
-│   └── requirements.txt
-├── frontend/
-│   └── src/
-│       ├── api/client.ts   # API client & types
-│       ├── pages/          # Dashboard, NewWorkflow, Detail, Executions
-│       └── App.tsx         # Router & layout
-├── docker-compose.yml
-├── Dockerfile.backend
-├── Dockerfile.frontend
-└── README.md
+```yaml
+id: unique-id
+title: Human-readable title
+trigger_type: ci_failure    # ci_failure | build_error | test_failure | lint_error | config_error
+log_pattern: "text or regex that matches this failure in logs"
+cause: Why this happens
+fix_description: How to fix it
+fix_steps:
+  - Step 1
+  - Step 2
+auto_fixable: false
+auto_fix_command: ""        # e.g., "yarn fix" for auto-fixable lint errors
+tags: [relevant, tags]
+contexts: [repo-name]       # which repos this applies to
+created_by: your-name
+match_count: 0              # auto-incremented
+estimated_tokens_per_diagnosis: 1500
 ```
 
----
+## Comparison
+
+| | HiveShare | Engineer Brain | Ansieyes | **FlowForge** |
+|---|---|---|---|---|
+| **Stores** | Processed context | Engineering profiles | — | Failure patterns + fixes |
+| **Capture** | Manual (`add_hive`) | Auto (git scan) | — | Auto (CI watcher) + manual |
+| **Helps when** | Starting AI session | AI needs to know you | PR review / triage | Something breaks |
+| **Token savings** | Avoid re-processing | Better responses | — | Known failures = 0 tokens |
+| **Autonomous?** | No | Semi | Yes (bot) | Yes (GitHub Action) |
+
+FlowForge complements these tools — it doesn't replace them.
 
 ## Roadmap
 
-- [ ] Webhook triggers (GitHub, Slack, PagerDuty)
-- [ ] Workflow templates library
-- [ ] Multi-user auth & RBAC
-- [ ] Cron scheduler daemon
-- [ ] Kubernetes deployment manifests
-- [ ] Workflow versioning & rollback
-- [ ] Slack/Teams notifications
-- [ ] Terraform & CloudFormation support
-
----
+- [x] Core pattern engine (store, match, search)
+- [x] AI diagnosis for new failures (Claude)
+- [x] CLI (recall, remember, diagnose, stats, list)
+- [x] GitHub Action for CI watching
+- [x] Metrics tracking (match rate, tokens saved)
+- [ ] MCP server (Cursor + Claude Code integration)
+- [ ] Auto-fix: push fix commits for known patterns
+- [ ] Dashboard (visual metrics + pattern browser)
+- [ ] Harness skill integration
+- [ ] Fuzzy/semantic matching with embeddings
+- [ ] Pattern sharing across repos
 
 ## Contributing
 
-Contributions are welcome! Please open an issue first to discuss what you'd like to change.
-
----
+Contributions welcome. The most valuable contribution is **new patterns** — if you solve a CI failure, add it to `patterns/` so your teammates never have to re-solve it.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).
