@@ -7,7 +7,7 @@
 Your CI failures are repeating. Stop paying AI to re-diagnose them.
 
 [![Python](https://img.shields.io/badge/Python-3.12-3670A0?logo=python&logoColor=ffdd54)](https://python.org)
-[![Claude](https://img.shields.io/badge/Claude-AI-cc785c?logo=anthropic)](https://anthropic.com)
+[![Gemini](https://img.shields.io/badge/Gemini-AI-4285F4?logo=google)](https://ai.google.dev)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 </div>
@@ -47,7 +47,8 @@ pip install -e .
 
 ```bash
 cp .env.example .env
-# Add your ANTHROPIC_API_KEY (only needed for diagnosing NEW failures)
+# Add your GEMINI_API_KEY (only needed for diagnosing NEW failures)
+# Alternatively, set ANTHROPIC_API_KEY and FLOWFORGE_AI_PROVIDER=anthropic
 ```
 
 ### Use
@@ -124,7 +125,7 @@ jobs:
           flowforge diagnose --file ci_failure.log --repo ${{ github.repository }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 ```
 
 ## Token Economics
@@ -135,7 +136,7 @@ jobs:
 | New failure | ~1,500 tokens | ~1,500 tokens (saved for next time) |
 | 100 failures/month at 80% match rate | 150,000 tokens | **31,500 tokens** |
 
-**At $3/M tokens (Claude Sonnet): ~$0.36/month saved per 100 failures.**
+**At $0.15/M tokens (Gemini Flash): fractions of a cent saved, but the real metric is coverage.**
 The real savings is **engineer time** — 30+ minutes per known failure reduced to seconds.
 
 ## Pattern Format
@@ -176,7 +177,7 @@ FlowForge complements these tools — it doesn't replace them.
 ## Roadmap
 
 - [x] Core pattern engine (store, match, search)
-- [x] AI diagnosis for new failures (Claude)
+- [x] AI diagnosis for new failures (Gemini / Claude)
 - [x] CLI (recall, remember, diagnose, stats, list)
 - [x] GitHub Action for CI watching
 - [x] Metrics tracking (match rate, tokens saved)

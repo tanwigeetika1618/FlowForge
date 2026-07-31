@@ -1,13 +1,11 @@
-"""AI diagnoser — use Claude to diagnose genuinely new CI failures."""
+"""AI diagnoser — use Gemini or Claude to diagnose genuinely new CI failures."""
 
 from __future__ import annotations
 
 import json
 import logging
 
-import anthropic
-
-from .config import ANTHROPIC_API_KEY, AI_MODEL
+from .config import ANTHROPIC_API_KEY, GEMINI_API_KEY, AI_PROVIDER, AI_MODEL
 from .pattern import Pattern
 
 logger = logging.getLogger(__name__)
@@ -44,42 +42,79 @@ Guidelines:
 - Tags help with search — include the tool name, error category, and affected area"""
 
 
+def _diagnose_with_gemini(user_prompt: str) -> tuple[str, int]:
+    """Diagnose using Google Gemini."""
+    from google import genai
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    model = AI_MODEL or "gemini-2.5-flash"
+
+    response = client.models.generate_content(
+        model=model,
+        contents=f"{DIAGNOSIS_PROMPT}\n\n{user_prompt}",
+    )
+
+    text = response.text.strip()
+    tokens_used = 0
+    if response.usage_metadata:
+        tokens_used = (
+            (response.usage_metadata.prompt_token_count or 0)
+            + (response.usage_metadata.candidates_token_count or 0)
+        )
+    return text, tokens_used
+
+
+def _diagnose_with_anthropic(user_prompt: str) -> tuple[str, int]:
+    """Diagnose using Anthropic Claude."""
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+    model = AI_MODEL or "claude-sonnet-4-20250514"
+
+    message = client.messages.create(
+        model=model,
+        max_tokens=2048,
+        system=DIAGNOSIS_PROMPT,
+        messages=[{"role": "user", "content": user_prompt}],
+    )
+
+    text = message.content[0].text.strip()
+    tokens_used = (message.usage.input_tokens or 0) + (message.usage.output_tokens or 0)
+    return text, tokens_used
+
+
 def diagnose_failure(
     log_text: str,
     repo_name: str = "",
     ci_system: str = "",
 ) -> Pattern | None:
     """Diagnose a CI failure and return a new Pattern, or None if diagnosis fails."""
-    if not ANTHROPIC_API_KEY:
-        logger.error("ANTHROPIC_API_KEY not set — cannot diagnose new failures")
+    api_key = GEMINI_API_KEY if AI_PROVIDER == "gemini" else ANTHROPIC_API_KEY
+    if not api_key:
+        logger.error("%s API key not set — cannot diagnose new failures",
+                     "GEMINI_API_KEY" if AI_PROVIDER == "gemini" else "ANTHROPIC_API_KEY")
         return None
-
-    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
     context_parts = ["CI failure log:"]
     if repo_name:
         context_parts.insert(0, f"Repository: {repo_name}")
     if ci_system:
         context_parts.insert(1, f"CI system: {ci_system}")
-    context_parts.append(log_text[-8000:])  # last 8K chars to stay within limits
+    context_parts.append(log_text[-8000:])
+    user_prompt = "\n".join(context_parts)
 
     try:
-        message = client.messages.create(
-            model=AI_MODEL,
-            max_tokens=2048,
-            system=DIAGNOSIS_PROMPT,
-            messages=[{"role": "user", "content": "\n".join(context_parts)}],
-        )
+        if AI_PROVIDER == "gemini":
+            response_text, tokens_used = _diagnose_with_gemini(user_prompt)
+        else:
+            response_text, tokens_used = _diagnose_with_anthropic(user_prompt)
 
-        response_text = message.content[0].text.strip()
         if response_text.startswith("```"):
             response_text = response_text.split("\n", 1)[1]
             response_text = response_text.rsplit("```", 1)[0]
 
         data = json.loads(response_text)
-
-        tokens_used = (message.usage.input_tokens or 0) + (message.usage.output_tokens or 0)
-        data["estimated_tokens_per_diagnosis"] = tokens_used
+        data["estimated_tokens_per_diagnosis"] = tokens_used or 1500
 
         if repo_name:
             data.setdefault("contexts", []).append(repo_name)
@@ -94,4 +129,4 @@ def diagnose_failure(
 def estimate_tokens(log_text: str) -> int:
     """Rough estimate of tokens a diagnosis would cost."""
     prompt_tokens = len(DIAGNOSIS_PROMPT.split()) + len(log_text[-8000:].split())
-    return int(prompt_tokens * 1.3) + 500  # response estimate
+    return int(prompt_tokens * 1.3) + 500

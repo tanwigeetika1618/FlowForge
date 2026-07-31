@@ -17,5 +17,7 @@ def _resolve(env_key: str, default: str) -> Path:
 PATTERNS_DIR: Path = _resolve("FLOWFORGE_PATTERNS_DIR", "./patterns")
 METRICS_FILE: Path = _resolve("FLOWFORGE_METRICS_FILE", "./flowforge_metrics.yaml")
 ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
-AI_MODEL: str = os.getenv("FLOWFORGE_AI_MODEL", "claude-sonnet-4-20250514")
+GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+AI_PROVIDER: str = os.getenv("FLOWFORGE_AI_PROVIDER", "gemini" if GEMINI_API_KEY else "anthropic")
+AI_MODEL: str = os.getenv("FLOWFORGE_AI_MODEL", "")
 SIMILARITY_THRESHOLD: float = float(os.getenv("FLOWFORGE_SIMILARITY_THRESHOLD", "0.6"))

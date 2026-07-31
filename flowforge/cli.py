@@ -141,7 +141,7 @@ def diagnose(file: str | None, repo: str, ci: str, save: bool) -> None:
 
     pattern = diagnose_failure(log_text, repo_name=repo, ci_system=ci)
     if pattern is None:
-        console.print("[red]AI diagnosis failed. Check your ANTHROPIC_API_KEY.[/red]")
+        console.print("[red]AI diagnosis failed. Check your GEMINI_API_KEY (or ANTHROPIC_API_KEY).[/red]")
         raise SystemExit(1)
 
     tokens_used = pattern.estimated_tokens_per_diagnosis
