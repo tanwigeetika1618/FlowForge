@@ -12,10 +12,10 @@ from typing import Any
 class Pattern:
     id: str = ""
     title: str = ""
-    trigger_type: str  # "ci_failure", "build_error", "test_failure", "lint_error"
-    log_pattern: str  # substring or regex that identifies this failure in logs
-    cause: str
-    fix_description: str
+    trigger_type: str = "ci_failure"
+    log_pattern: str = ""
+    cause: str = ""
+    fix_description: str = ""
     fix_steps: list[str] = field(default_factory=list)
     auto_fixable: bool = False
     auto_fix_command: str = ""
